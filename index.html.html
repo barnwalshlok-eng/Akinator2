@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shlok - The Mind Reader</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;font-family:Segoe UI,Arial,sans-serif;color:#fff;background:radial-gradient(circle at top,#4b2a8a,#150b33 70%);display:flex;align-items:center;justify-content:center;padding:16px}
+.box{width:100%;max-width:520px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+h1{font-size:2rem;letter-spacing:2px;color:#ffd24d}
+.sub{opacity:.8;margin-bottom:10px}
+#face{height:150px;display:flex;align-items:center;justify-content:center;font-size:90px;animation:float 3s ease-in-out infinite}
+#face img{max-height:150px;max-width:200px;border-radius:50%;object-fit:cover}
+@keyframes float{50%{transform:translateY(-12px)}}
+.bubble{background:#fff;color:#2a1560;border-radius:16px;padding:16px;margin:14px 0;font-size:1.15rem;font-weight:600;min-height:70px;display:flex;align-items:center;justify-content:center}
+button{cursor:pointer;border:0;border-radius:12px;padding:12px 14px;font-size:1rem;font-weight:700;color:#fff;transition:.15s}
+button:hover{transform:scale(1.04)}
+.start{background:#ff9f1c;font-size:1.2rem;padding:14px 34px}
+.opts{display:grid;gap:8px}
+.yes{background:#2ecc71}.py{background:#7bd88f;color:#12351f}.dk{background:#8e8ea9}.pn{background:#f39c8f;color:#431}.no{background:#e74c3c}
+.back{background:transparent;border:1px solid #fff5;margin-top:12px;font-size:.85rem;padding:8px 14px}
+.bar{height:8px;background:#fff2;border-radius:6px;margin:10px 0;overflow:hidden}
+.bar i{display:block;height:100%;background:#ffd24d;width:0;transition:.3s}
+.big{font-size:80px}
+.hide{display:none}
+.small{font-size:.85rem;opacity:.75;margin-top:6px}
+.row{display:flex;gap:10px;justify-content:center;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>SHLOK</h1>
+  <div class="sub">The Mind-Reading Genie</div>
+  <div id="face"></div>
+  <div class="bubble" id="bubble"></div>
+
+  <div id="startScr">
+    <button class="start" onclick="startGame()">▶ Play</button>
+    <p class="small">Think of a gamer, vlogger, YouTuber, animal, cartoon, celebrity, or any character. I will guess it!</p>
+  </div>
+
+  <div id="qScr" class="hide">
+    <div class="small" id="qNum"></div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="opts">
+      <button class="yes" onclick="answer(1)">Yes</button>
+      <button class="py" onclick="answer(.75)">Probably</button>
+      <button class="dk" onclick="answer(.5)">Don't know</button>
+      <button class="pn" onclick="answer(.25)">Probably not</button>
+      <button class="no" onclick="answer(0)">No</button>
+    </div>
+    <button class="back" onclick="goBack()">⬅ Back</button>
+  </div>
+
+  <div id="gScr" class="hide">
+    <div class="big" id="gEmoji"></div>
+    <div class="row">
+      <button class="yes" onclick="guessRight()">Yes, that's it!</button>
+      <button class="no" onclick="guessWrong()">No</button>
+    </div>
+  </div>
+
+  <div id="endScr" class="hide">
+    <button class="start" onclick="startGame()">🔄 Play Again</button>
+  </div>
+</div>
+
+<script>
+// =====================================================
+//  CHANGE SHLOK'S FACE HERE
+//  Use an emoji like "🧞" OR an image file name like
+//  "myface.png" (keep the image in the same folder),
+//  OR a web link like "https://site.com/pic.jpg"
+//  To use ONE picture for everything, put the same
+//  value in every line.
+// =====================================================
+const FACES = {
+  normal: "🧞",   // start / default
+  think:  "🧐",   // when guessing
+  happy:  "😎",   // when Shlok wins
+  sad:    "😵",   // when Shlok loses
+  unsure: "🤔"    // after a wrong guess
+};
+
+function setFace(name){
+  const v = FACES[name] || FACES.normal;
+  const isImg = /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(v) || v.startsWith("data:image");
+  const f = document.getElementById("face");
+  f.innerHTML = "";
+  if(isImg){
+    const img = document.createElement("img");
+    img.src = v;
+    f.appendChild(img);
+  } else {
+    f.textContent = v;
+  }
+}
+
+// ---------- QUESTIONS ----------
+const Q={
+R:"Is your character a real person?",
+F:"Is your character fictional (not real)?",
+A:"Is your character an animal?",
+M:"Is your character male?",
+I:"Is your character from India (or Indian-origin)?",
+G:"Is your character connected to video games?",
+Y:"Is your character a YouTuber?",
+V:"Does your character make vlogs?",
+C:"Is your character a cartoon or anime character?",
+H:"Does your character have superpowers or magic?",
+S:"Is your character a sportsperson?",
+N:"Does your character sing?",
+T:"Has your character acted in movies or shows?",
+D:"Is your character a pet or farm animal?",
+W:"Does your character live in the wild?",
+B:"Can your character fly?",
+L:"Does your character walk on four legs?",
+O:"Is your character known for comedy or roasting?",
+U:"Is your character famous all over the world?"
+};
+
+// ---------- CHARACTERS: [name, flags, emoji, description] ----------
+const DB=[
+["CarryMinati","RMIYGO","🔥","Indian YouTuber famous for roasts and gaming"],
+["Techno Gamerz","RMIYG","🎮","Indian gaming YouTuber (GTA V videos)"],
+["Total Gaming (Ajjubhai)","RMIYG","🎧","Indian Free Fire gaming YouTuber"],
+["Mortal","RMIYG","🎯","Indian BGMI esports streamer"],
+["Scout","RMIYGO","🕹️","Indian BGMI streamer and content creator"],
+["Mythpat","RMIYGO","😂","Indian gaming and comedy YouTuber"],
+["Triggered Insaan","RMIYGO","💢","Indian gaming and roast YouTuber"],
+["Sourav Joshi","RMIYV","📹","Indian family vlogger"],
+["Flying Beast (Gaurav Taneja)","RMIYV","✈️","Indian pilot, fitness and family vlogger"],
+["Bhuvan Bam","RMIYOTN","🎬","BB Ki Vlines creator and actor"],
+["Ashish Chanchlani","RMIYOT","🤣","Indian comedy YouTuber and actor"],
+["Elvish Yadav","RMIYVO","🏆","Indian YouTuber and vlogger, Bigg Boss OTT winner"],
+["Dhruv Rathee","RMIYV","🌍","Indian YouTuber who makes explainer vlogs"],
+["PewDiePie","RMYGOU","👑","Famous Swedish gaming YouTuber"],
+["MrBeast","RMYVU","💰","Biggest YouTuber known for giveaways and challenges"],
+["Dream","RMYGU","😷","Minecraft YouTuber with a smiley mask"],
+["Technoblade","RMYGU","🐷","Legendary Minecraft YouTuber"],
+["Ninja","RMYGU","💙","Fortnite streamer with blue hair"],
+["Markiplier","RMYGOU","🎃","American gaming YouTuber"],
+["Virat Kohli","RMISU","🏏","Indian cricketer"],
+["MS Dhoni","RMISU","🧢","Former Indian cricket captain"],
+["Cristiano Ronaldo","RMSU","⚽","Portuguese footballer"],
+["Lionel Messi","RMSU","🐐","Argentine footballer"],
+["Shah Rukh Khan","RMITU","🎥","Bollywood superstar"],
+["Salman Khan","RMITU","🕶️","Bollywood actor"],
+["Arijit Singh","RMIN","🎤","Indian playback singer"],
+["Taylor Swift","RNU","🎸","American singer-songwriter"],
+["Lion","AWLU","🦁","King of the jungle"],
+["Elephant","AWLU","🐘","Largest land animal"],
+["Tiger","AWLUI","🐯","National animal of India"],
+["Peacock","AWBI","🦚","National bird of India"],
+["Dog","ADLU","🐶","Man's best friend"],
+["Cat","ADLU","🐱","Popular house pet"],
+["Cow","ADLI","🐮","Farm animal that gives milk"],
+["Horse","ADL","🐴","Fast animal used for riding"],
+["Monkey","AWL","🐵","Playful tree-climbing animal"],
+["Giant Panda","AWLU","🐼","Black-and-white bamboo eater"],
+["Penguin","AW","🐧","Flightless bird of cold regions"],
+["Eagle","AWB","🦅","Powerful bird of prey"],
+["Parrot","ADB","🦜","Colourful talking bird"],
+["Dolphin","AW","🐬","Smart sea mammal"],
+["Mickey Mouse","FCMU","🐭","Disney cartoon mouse"],
+["Doraemon","FCMUH","🔔","Robot cat with a 4D pocket"],
+["Shinchan","FCM","🍑","Naughty 5-year-old cartoon boy"],
+["Chhota Bheem","FCMIH","💪","Strong boy of Dholakpur"],
+["Spider-Man","FMHUT","🕷️","Marvel superhero"],
+["Iron Man","FMHUT","🤖","Tony Stark in a metal suit"],
+["Batman","FMHUT","🦇","Dark Knight of Gotham"],
+["Naruto","FCMHU","🍥","Ninja who wants to be Hokage"],
+["Goku","FCMHU","🐉","Saiyan hero of Dragon Ball"],
+["Super Mario","FCMGU","🍄","Plumber from Nintendo games"],
+["Steve (Minecraft)","FCMGU","⛏️","Blocky Minecraft hero"],
+["Pikachu","FCGHU","⚡","Electric Pokemon"],
+["Harry Potter","FMHUT","🪄","The boy who lived"]
+];
+
+// ---------- GAME ENGINE ----------
+const $=id=>document.getElementById(id);
+const MAX_Q=22;
+let hist=[], excluded=[], guessCount=0, current=null;
+
+function say(t){$("bubble").textContent=t}
+function show(id){["startScr","qScr","gScr","endScr"].forEach(s=>$(s).classList.toggle("hide",s!==id))}
+function has(c,k){return c[1].includes(k)?1:0}
+
+function probs(){
+  return DB.map(c=>{
+    if(excluded.includes(c[0])) return 0;
+    let pen=0;
+    hist.forEach(h=>{ if(h.a!==.5) pen+=Math.abs(h.a-has(c,h.k)) });
+    return Math.exp(-3.2*pen);
+  });
+}
+
+function pickQuestion(p){
+  const used=hist.map(h=>h.k);
+  const total=p.reduce((a,b)=>a+b,0);
+  let best=null,bs=9;
+  Object.keys(Q).forEach(k=>{
+    if(used.includes(k)) return;
+    let yes=0;
+    DB.forEach((c,i)=>{yes+=p[i]*has(c,k)});
+    const r=yes/total, s=Math.abs(r-.5);
+    if(r>0.02&&r<0.98&&s<bs){bs=s;best=k}
+  });
+  return best;
+}
+
+function nextStep(){
+  const p=probs(), total=p.reduce((a,b)=>a+b,0);
+  if(total===0){return giveUp()}
+  let top=0; p.forEach((v,i)=>{if(v>p[top])top=i});
+  const conf=p[top]/total;
+  const q=pickQuestion(p);
+  if((hist.length>=5&&conf>0.7)||hist.length>=MAX_Q||!q){
+    return makeGuess(top);
+  }
+  current=q;
+  show("qScr"); say(Q[q]);
+  $("qNum").textContent="Question "+(hist.length+1);
+  $("prog").style.width=Math.min(100,(hist.length/MAX_Q)*100)+"%";
+}
+
+function makeGuess(i){
+  current=i; guessCount++;
+  show("gScr");
+  $("gEmoji").textContent=DB[i][2];
+  say("I think of... "+DB[i][0]+" — "+DB[i][3]+". Am I right?");
+  setFace("think");
+}
+
+function startGame(){
+  hist=[];excluded=[];guessCount=0;
+  setFace("normal");
+  nextStep();
+}
+function answer(a){hist.push({k:current,a});nextStep()}
+function goBack(){ if(hist.length){hist.pop();nextStep()} }
+
+function guessRight(){
+  setFace("happy");
+  say("Yay! I am Shlok, and I guessed it again! 🎉 ("+hist.length+" questions)");
+  show("endScr");
+}
+function guessWrong(){
+  excluded.push(DB[current][0]);
+  if(guessCount>=3||(hist.length>=MAX_Q&&guessCount>=2)) return giveUp();
+  setFace("unsure");
+  nextStep();
+}
+function giveUp(){
+  setFace("sad");
+  say("You beat me! I am Shlok, but this one was too tough. Try another character!");
+  show("endScr");
+}
+
+setFace("normal");
+say("Hello! I am Shlok. Think of a character and I will guess it!");
+</script>
+</body>
+</html>
